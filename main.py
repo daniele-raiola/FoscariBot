@@ -12,6 +12,9 @@ TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 DATA_FILE = "notified_events.json"
 TARGET_URL = "https://www.unive.it/data/agenda/8/"
+REQUEST_ATTEMPTS = 3
+CONNECT_TIMEOUT_SECONDS = 15
+READ_TIMEOUT_SECONDS = 60
 ITALIAN_MONTHS = (
     "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
     "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"
@@ -174,11 +177,28 @@ def fetch_all_events():
 
     with requests.Session() as session:
         while True:
-            response = session.get(
-                TARGET_URL,
-                params={"pagina": page_number},
-                timeout=60
-            )
+            for attempt in range(REQUEST_ATTEMPTS):
+                try:
+                    response = session.get(
+                        TARGET_URL,
+                        params={"pagina": page_number},
+                        timeout=(
+                            CONNECT_TIMEOUT_SECONDS,
+                            READ_TIMEOUT_SECONDS
+                        )
+                    )
+                    break
+                except requests.RequestException as exc:
+                    if attempt == REQUEST_ATTEMPTS - 1:
+                        raise
+                    delay = 2 ** (attempt + 1)
+                    print(
+                        f"Errore di rete durante il recupero della pagina "
+                        f"{page_number} ({type(exc).__name__}); nuovo "
+                        f"tentativo tra {delay} secondi."
+                    )
+                    sleep(delay)
+
             response.raise_for_status()
             soup = BeautifulSoup(response.text, "html.parser")
             new_events = 0
