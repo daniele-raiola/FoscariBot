@@ -12,8 +12,8 @@ TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 DATA_FILE = "notified_events.json"
 TARGET_URL = "https://www.unive.it/data/agenda/8/"
-REQUEST_ATTEMPTS = 3
-CONNECT_TIMEOUT_SECONDS = 15
+REQUEST_ATTEMPTS = 4
+CONNECT_TIMEOUT_SECONDS = 25
 READ_TIMEOUT_SECONDS = 60
 ITALIAN_MONTHS = (
     "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
@@ -190,7 +190,11 @@ def fetch_all_events():
                     break
                 except requests.RequestException as exc:
                     if attempt == REQUEST_ATTEMPTS - 1:
-                        raise
+                        raise RuntimeError(
+                            f"Impossibile recuperare la pagina {page_number} "
+                            f"dopo {REQUEST_ATTEMPTS} tentativi "
+                            f"({type(exc).__name__})."
+                        ) from exc
                     delay = 2 ** (attempt + 1)
                     print(
                         f"Errore di rete durante il recupero della pagina "
